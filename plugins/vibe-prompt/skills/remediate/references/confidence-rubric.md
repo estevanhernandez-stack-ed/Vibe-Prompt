@@ -106,7 +106,9 @@ After weighted-averaging, route the diff per its confidence:
 | **< 0.70** | **inline-only** — emit recommendation text only, no file action | **inline-only** — emit recommendation text only, no file action |
 
 A bare run writes nothing to source at any confidence. `--auto-apply` writes diffs
-at ≥0.90 confidence and nothing below.
+at ≥0.90 confidence and nothing below. Under `--interactive` the thresholds decide
+which diffs are asked about (Category A + C from 0.70 up), not which are written:
+the user's `y` to a diff shown in full writes that one diff, whatever its band.
 
 Thresholds are user-configurable via `.vibe-prompt/config/remediate-thresholds.json`
 (schema fields `remediate.autoApplyThreshold` and `remediate.stageThreshold`).

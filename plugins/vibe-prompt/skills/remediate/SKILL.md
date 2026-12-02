@@ -27,8 +27,8 @@ like `/vibe-sec:fix`, with structural-edit-aware staging.
 | `--apply-pending <findingId>` | OPTIONAL | Apply a previously-staged diff after review. |
 | `--reject-pending <findingId>` | OPTIONAL | Delete a staged diff; friction-log `staged-fix-rejected`. |
 | `--rollback <ISO-timestamp>` | OPTIONAL | Restore files from a backup batch. |
-| `--interactive` | OPTIONAL | Per-finding y/n review. |
-| `--auto-apply` | OPTIONAL | CI mode — bypasses the user gate and writes diffs at ≥0.90 confidence and nothing below. Each diff is printed in full before it is written. Without this flag a run writes nothing to source. |
+| `--interactive` | OPTIONAL | Per-finding `y/n/skip` review of each Category A + C diff. Each diff is shown in full before its question. `y` writes that one diff to source, with backup; `skip` stages it; `n` drops it. Cannot be combined with `--auto-apply`. |
+| `--auto-apply` | OPTIONAL | CI mode — bypasses the user gate and writes diffs at ≥0.90 confidence and nothing below. Each diff is printed in full before it is written. Without this flag a run writes nothing to source, except a diff the user answers `y` to under `--interactive`. |
 | `--skip-f12` | OPTIONAL | Suppress the F12 handoff banner for this run. |
 | `--apply-contradictions` | OPTIONAL | Opt-in to auto-write Category B diffs (voice contradictions). Takes effect only together with `--auto-apply`; on its own these diffs still stage. |
 | `--apply-voice-frame-fixes` | OPTIONAL | v0.6+. Opt-in to auto-write Category B `voice-frame-rewrite` sub-category diffs. Without this flag, voice-frame diffs always stage even at ≥0.90 confidence. Independent of `--apply-contradictions`. Takes effect only together with `--auto-apply`. |
@@ -254,9 +254,9 @@ Apply the routing thresholds (override-aware):
 | < 0.70 | **inline-only** — emit recommendation text only, no file action | **inline-only** — emit recommendation text only, no file action |
 
 **A bare run writes nothing to source, at any confidence.** A fix reaches a source
-file on two paths only: `--auto-apply`, or `--apply-pending <findingId>` on a diff
-that was staged earlier. On both paths the diff's full body is shown before the
-write (§6).
+file on three paths only: `--auto-apply`; the user's `y` to that one diff on an
+`--interactive` run; or `--apply-pending <findingId>` on a diff that was staged
+earlier. On every path the diff's full body is shown before the write (§6).
 
 **Category B override:** Category B always stages by default regardless of confidence.
 Auto-write requires `--apply-contradictions` opt-in on top of `--auto-apply`
@@ -284,6 +284,18 @@ ALSO passed. The one category-specific threshold is D-3's, declared by its own
 flag: with `--apply-model-consolidation` ALSO passed, D-3 diffs write at ≥0.88.
 No category flag writes anything on its own: without `--auto-apply` its diffs
 stage like every other diff.
+
+**`--interactive` semantics:** the user decides, one diff at a time. Each
+Category A + C diff at or above the stage threshold (0.70) is shown in full and
+asked about on its own. `y` writes that one diff to source, after backup; `skip`
+stages it; `n` drops it. A `y` covers the diff just shown and no other, and the
+confidence band does not gate it: the user has read the change they are
+approving. Category B and Category D diffs are not asked about and stage, as on
+a bare run, whatever category flags were passed. The answer has to come from the
+user: with nobody there to answer, stage every diff and write nothing.
+`--interactive` and `--auto-apply` contradict each other (one asks before every
+write, the other never asks): when both are passed, say so and stop before
+generating anything.
 
 ### 5. Present plan + user gate
 
@@ -316,26 +328,42 @@ Routing (--auto-apply writes diffs at ≥0.90 confidence and nothing below):
   Inline-only (<0.70): <il> diffs
 ```
 
+On an `--interactive` run the Routing block reads as below, and the two
+`Default action` / `Pass --auto-apply` lines are dropped:
+
+```
+Routing (--interactive writes only the diffs you answer y to, one at a time):
+  Ask (Category A + C, ≥0.70): <ask> diffs, each shown in full before its question
+  Stage (Category B + D):      <st> diffs
+  Inline-only (<0.70):         <il> diffs
+```
+
 Then ask the user:
 - Bare run: `Stage these <st> diffs for review? Nothing is written to source. (y/n)` — a confirmation to stage, not to write. `y` stages them (§6); `n` stages nothing. Writing a staged diff is a separate, later step: review it, then `--apply-pending <findingId>`.
-- `--interactive` run: per-finding `y/n/skip` for each Category A + C diff. Show that diff's full unified-diff body before asking. `y` stages that diff; `n` and `skip` do not. Nothing is written to source.
+- `--interactive` run: per-finding `y/n/skip` for each Category A + C diff. Show that diff's full unified-diff body before asking. `y` writes that one diff to source, after backup (§6), before the next question; `skip` stages it; `n` drops it, neither written nor staged. A `y` covers the diff just shown and no other. Never answer for the user.
 - `--auto-apply` run: no question; the gate is bypassed.
 
 ### 6. Apply or stage
 
-On a bare or `--interactive` run there are no auto-write diffs: go straight to the
-staged diffs below. On an `--auto-apply` run, create the backup batch dir:
-`.vibe-prompt/remediate/backup/<ISO-timestamp>/`. For each auto-write diff:
+On a bare run there are no auto-write diffs: go straight to the staged diffs
+below. On an `--auto-apply` run, or at the first `y` of an `--interactive` run,
+create the backup batch dir: `.vibe-prompt/remediate/backup/<ISO-timestamp>/` (one
+batch per run). For each auto-write diff, and for each diff the user answers `y`
+to under `--interactive`:
 1. Print the diff's full unified-diff body. No source write happens before the diff
-   itself has been shown; counts and average confidence are not enough.
+   itself has been shown; counts and average confidence are not enough. Under
+   `--interactive` the diff was shown with its question, so this step is already
+   done.
 2. Copy target file → `<backup-batch>/<relative-source-path>.bak` (preserves
    directory structure).
 3. Apply diff via line-context match (see `references/diff-patch-helpers.md`). On
-   conflict, skip + friction-log `auto-write-conflict`.
+   conflict, skip + friction-log `auto-write-conflict`. Under `--interactive`,
+   tell the user the diff did not apply and stage it instead.
 4. Log the apply event to `.vibe-prompt/remediate/state/runs.jsonl` (see §State files
    below).
 
-For each staged diff:
+For each staged diff (under `--interactive`: each `skip`, plus every Category B
+and D diff):
 1. Write to `.vibe-prompt/remediate/pending/<finding-id>.diff` as YAML front-matter +
    unified-diff body. Front-matter validates against `pending-fix.schema.json`.
 2. Log the stage event to `runs.jsonl`.
@@ -343,9 +371,12 @@ For each staged diff:
 For inline-only diffs: emit the recommendation text in the banner; log to `runs.jsonl`
 with action `inline-only`.
 
+For each diff answered `n` under `--interactive`: no file action; log to
+`runs.jsonl` with action `rejected`.
+
 ### 7. Post-apply guidance
 
-For each applied auto-write diff, append `postApplyRecommendation` to the dashboard:
+For each applied diff (auto-write, or an `--interactive` `y`), append `postApplyRecommendation` to the dashboard:
 
 > Re-run `/vibe-prompt:eval --prompts <promptId>` to confirm the fix moved the
 > composite forward. Then `/vibe-prompt:grade` to update the monotonic baseline.
@@ -361,7 +392,7 @@ the global directive layer changed.
 For each event below, append to `.vibe-prompt/state/friction.jsonl` via the friction
 trigger catalog (see `friction-logger/references/friction-triggers.md`):
 
-- User rejected an auto-write proposal → `staged-fix-rejected` (medium) → tune confidence rubric
+- User rejected an auto-write proposal, or answered `n` to a diff under `--interactive` → `staged-fix-rejected` (medium) → tune confidence rubric
 - User rolled back an auto-applied diff → `auto-write-rolled-back` (high) → lower threshold OR tune category routing
 - Composer.json absent and Category A fell back to 0.80 floor → `composer-auto-generation-confidence-low` (medium)
 - After apply + re-eval, baseline advanced → `staged-fix-applied-and-eval-confirms-improvement` (positive)
@@ -575,7 +606,7 @@ and friction-logs `staged-fix-rejected`.
 ```
 ═══ Vibe-Prompt remediate ═══
 Findings remediated:   <N>
-  Applied (auto-write): <a>
+  Applied (written):    <a>
   Staged:               <s>
   Inline-only:          <i>
   F12 handoffs:         <f>
@@ -591,7 +622,11 @@ Suggested next step: /vibe-prompt:eval --prompts <impactedPromptIds>
 
 - Write to source on a bare run, at any confidence. A bare run stages. A fix reaches
   source only under `--auto-apply`, which writes diffs at ≥0.90 confidence and
-  nothing below, or by `--apply-pending <findingId>` on a staged diff.
+  nothing below, by the user's `y` to that one diff on an `--interactive` run, or
+  by `--apply-pending <findingId>` on a staged diff.
+- Answer an `--interactive` question on the user's behalf, or treat one `y` as
+  covering any diff other than the one just shown.
+- Run with both `--interactive` and `--auto-apply`.
 - Write to source before the diff's full body has been shown.
 - Auto-write a Category B (contradiction-removal) diff without `--apply-contradictions`.
 - Propose a Category C fix for a `system-injected` var (would be a non-bug fix).

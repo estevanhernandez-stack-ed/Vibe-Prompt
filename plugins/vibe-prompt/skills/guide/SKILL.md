@@ -87,7 +87,9 @@ v0.4 adds a fifth scoring dimension and three new audit findings that cover LLM-
 - **0.70 – 0.89 → stage** to `.vibe-prompt/remediate/pending/<finding-id>.diff` as YAML front-matter + unified-diff body. User reviews then runs `--apply-pending <findingId>` or `--reject-pending <findingId>`.
 - **< 0.70 → inline-only** — recommendation text in the banner; no file action.
 
-**Backup + rollback.** Every auto-write batch creates a backup batch at `.vibe-prompt/remediate/backup/<ISO-timestamp>/` mirroring the source tree. `:remediate --rollback <ISO-timestamp>` restores all files in that batch atomically. The append-only ledger at `.vibe-prompt/remediate/state/runs.jsonl` records every apply / stage / reject / rollback. Order is always: backup → apply → ledger entry. Never mutate source without writing the backup first.
+`--interactive` puts the user in the loop instead: each Category A + C diff from 0.70 up is shown in full and asked about on its own. `y` writes that one diff, with backup; `skip` stages it; `n` drops it. It cannot be combined with `--auto-apply`.
+
+**Backup + rollback.** Every batch of writes (`--auto-apply`, or the `y` answers of an `--interactive` run) creates a backup batch at `.vibe-prompt/remediate/backup/<ISO-timestamp>/` mirroring the source tree. `:remediate --rollback <ISO-timestamp>` restores all files in that batch atomically. The append-only ledger at `.vibe-prompt/remediate/state/runs.jsonl` records every apply / stage / reject / rollback. Order is always: backup → apply → ledger entry. Never mutate source without writing the backup first.
 
 **F12 handoff.** F12 critical findings do NOT get an auto-proposed fix — composition-order is an architecture-level problem, not a prompt-level edit. Instead, `:remediate` emits a handoff banner naming the composer file and recommending `/vibe-sec:audit` for app-level user-input boundary review. `--skip-f12` suppresses the banner. F12 high-severity (confidence-degraded by missing composer.json) does propose a Category C defense as a reasonable intermediate fix.
 

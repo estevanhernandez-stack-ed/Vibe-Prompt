@@ -16,6 +16,9 @@ These tests pin the corrected behaviour in every file that states it:
   confidence and nothing below
 - the diff itself is shown before any write
 - no other statement of threshold routing omits `--auto-apply`
+- `--interactive` is the one run where the user's own `y` writes: that one
+  diff, shown in full first, backed up first, never together with
+  `--auto-apply` (the builder's ruling of 2026-12-02 on this fix)
 """
 
 import pathlib
@@ -146,9 +149,14 @@ class TestRoutingTableHasNoBareRunAutoWrite(unittest.TestCase):
     def test_section_says_a_bare_run_writes_nothing(self):
         self.assertIn("A bare run writes nothing to source, at any confidence.", self.section)
 
-    def test_section_names_the_two_write_paths(self):
-        self.assertIn("--auto-apply", self.section)
-        self.assertIn("--apply-pending <findingId>", self.section)
+    def test_section_names_the_three_write_paths(self):
+        para = _between(self.section, "**A bare run writes nothing to source", "\n\n")
+        para = " ".join(para.split())
+        self.assertIn("three paths only", para)
+        self.assertIn("`--auto-apply`", para)
+        self.assertIn("`y` to that one diff on an `--interactive` run", para)
+        self.assertIn("--apply-pending <findingId>", para)
+        self.assertIn("On every path the diff's full body is shown before the write", para)
 
     def test_category_flags_do_not_write_on_their_own(self):
         self.assertIn("No category flag writes anything on its own", self.section)
@@ -181,14 +189,30 @@ class TestGateBannerAndQuestionAgree(unittest.TestCase):
         self.assertNotIn("Proceed with the staged plan", text)
         self.assertNotIn("applies the routing as-is", text)
 
-    def test_interactive_shows_the_diff_and_stages(self):
+    def test_interactive_shows_the_diff_and_y_writes_that_one_diff(self):
         line = [
             l for l in self.section.splitlines() if l.startswith("- `--interactive` run")
         ]
         self.assertEqual(len(line), 1, "one --interactive bullet expected in the gate step")
-        self.assertIn("full unified-diff body", line[0])
-        self.assertIn("`y` stages", line[0])
-        self.assertIn("Nothing is written to source", line[0])
+        bullet = line[0]
+        show = bullet.find("full unified-diff body")
+        write = bullet.find("`y` writes that one diff to source, after backup")
+        self.assertGreater(show, -1, "the diff is shown in full")
+        self.assertGreater(write, -1, "`y` writes that one diff, after backup")
+        self.assertLess(show, write, "the diff is shown before the question that writes it")
+        self.assertIn("`skip` stages it", bullet)
+        self.assertIn("`n` drops it", bullet)
+        self.assertIn("covers the diff just shown and no other", bullet)
+        self.assertIn("Never answer for the user", bullet)
+        self.assertNotIn("`y` stages", bullet)
+
+    def test_interactive_banner_does_not_claim_nothing_is_written(self):
+        blocks = _fenced_blocks(self.section)
+        interactive = [b for b in blocks if "--interactive" in b]
+        self.assertEqual(len(interactive), 1, "one --interactive Routing block expected")
+        self.assertIn("writes only the diffs you answer y to", interactive[0])
+        self.assertNotIn("writes nothing to source", interactive[0])
+        self.assertIn("Stage (Category B + D)", interactive[0])
 
 
 class TestNoCategoryDefaultsToAutoWrite(unittest.TestCase):
@@ -321,6 +345,109 @@ class TestDiffIsShownBeforeAnyWrite(unittest.TestCase):
     def test_never_write_before_the_diff_is_shown(self):
         never = self.text[self.text.find("## Never"):]
         self.assertIn("Write to source before the diff's full body has been shown", never)
+
+
+class TestInteractiveWritesOnlyWhatTheUserApproves(unittest.TestCase):
+    """`--interactive` is the one run where a person's `y` writes source. Every
+    file that lists the ways a fix reaches source names it, and the rails
+    around it are stated where the agent reads them."""
+
+    def setUp(self):
+        self.text = _read(REMEDIATE_SKILL)
+        self.semantics = " ".join(
+            _between(self.text, "**`--interactive` semantics:**", "\n\n").split()
+        )
+
+    def test_inputs_row_says_what_each_answer_does(self):
+        rows = [l for l in self.text.splitlines() if l.startswith("| `--interactive` |")]
+        self.assertEqual(len(rows), 1)
+        self.assertIn("`y` writes that one diff to source, with backup", rows[0])
+        self.assertIn("`skip` stages it", rows[0])
+        self.assertIn("`n` drops it", rows[0])
+        self.assertIn("Cannot be combined with `--auto-apply`", rows[0])
+
+    def test_auto_apply_row_no_longer_claims_to_be_the_only_writer(self):
+        rows = [l for l in self.text.splitlines() if l.startswith("| `--auto-apply` |")]
+        self.assertNotIn("Without this flag a run writes nothing to source. |", rows[0])
+        self.assertIn("except a diff the user answers `y` to under `--interactive`", rows[0])
+
+    def test_one_y_covers_one_diff(self):
+        self.assertIn("A `y` covers the diff just shown and no other", self.semantics)
+
+    def test_only_category_a_and_c_are_asked_about(self):
+        self.assertIn("Category A + C diff", self.semantics)
+        self.assertIn(
+            "Category B and Category D diffs are not asked about and stage", self.semantics
+        )
+        self.assertIn("whatever category flags were passed", self.semantics)
+
+    def test_nobody_to_answer_means_nothing_is_written(self):
+        self.assertIn(
+            "with nobody there to answer, stage every diff and write nothing", self.semantics
+        )
+
+    def test_interactive_and_auto_apply_together_stop(self):
+        self.assertIn("`--interactive` and `--auto-apply` contradict each other", self.semantics)
+        self.assertIn("say so and stop before generating anything", self.semantics)
+
+    def test_backup_precedes_an_interactive_write(self):
+        section = _between(self.text, "### 6. Apply or stage", "### 7.")
+        flat = " ".join(section.split())
+        self.assertIn("at the first `y` of an `--interactive` run, create the backup batch dir", flat)
+        self.assertIn("for each diff the user answers `y` to under `--interactive`", flat)
+        batch = section.find("create the backup batch dir")
+        backup = section.find("Copy target file")
+        apply_ = section.find("Apply diff via line-context match")
+        self.assertLess(batch, backup)
+        self.assertLess(backup, apply_, "backup still precedes apply")
+
+    def test_a_no_is_logged_and_touches_no_file(self):
+        section = _between(self.text, "### 6. Apply or stage", "### 7.")
+        flat = " ".join(section.split())
+        self.assertIn(
+            "For each diff answered `n` under `--interactive`: no file action; "
+            "log to `runs.jsonl` with action `rejected`.",
+            flat,
+        )
+
+    def test_never_list_names_the_interactive_rails(self):
+        never = " ".join(self.text[self.text.find("## Never"):].split())
+        self.assertIn("by the user's `y` to that one diff on an `--interactive` run", never)
+        self.assertIn("Answer an `--interactive` question on the user's behalf", never)
+        self.assertIn("Run with both `--interactive` and `--auto-apply`", never)
+
+    def test_every_list_of_write_paths_names_interactive(self):
+        # Each of these says how a fix reaches source; none may leave out the
+        # one path where a person's `y` writes.
+        command_body = " ".join(_read(REMEDIATE_COMMAND).split("---", 2)[2].split())
+        default = _between(command_body, "**Default:**", "The opt-in flags below")
+        guide = " ".join(
+            _between(_read(GUIDE_SKILL), "**Confidence routing.**", "**F12 handoff.**").split()
+        )
+        rubric = " ".join(
+            _between(_read(CONFIDENCE_RUBRIC), "## Routing thresholds", "## Worked example").split()
+        )
+        readme = _read(README)
+        routing_line = [l for l in readme.splitlines() if l.startswith("Routing:")][0]
+        loop_line = [l for l in readme.splitlines() if l.startswith("5. `/vibe-prompt:remediate`")][0]
+        for where, text in (
+            ("command body", default),
+            ("guide", guide),
+            ("confidence rubric", rubric),
+            ("README routing line", routing_line),
+            ("README loop step", loop_line),
+        ):
+            self.assertIn("--interactive", text, f"{where}: must name --interactive")
+            self.assertRegex(text, r"`y`[^.]{0,40}writes|by a `y` under", f"{where}: must say a y writes")
+
+    def test_no_file_still_says_interactive_only_stages(self):
+        for path in _markdown_files() + [README]:
+            text = _read(path)
+            self.assertNotIn("`y` stages that diff", text, path.name)
+            self.assertNotIn("two paths only", text, path.name)
+            self.assertNotIn(
+                "written only under `--auto-apply` or `--apply-pending`", text, path.name
+            )
 
 
 class TestNoStatementOfThresholdRoutingOmitsAutoApply(unittest.TestCase):

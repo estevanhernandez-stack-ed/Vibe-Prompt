@@ -8,8 +8,9 @@ Invoke the `vibe-prompt:remediate` skill.
 
 **Default:** a bare run stages every diff at ≥0.70 confidence and writes nothing to
 source. `--auto-apply` writes diffs at ≥0.90 confidence and nothing below;
-`--apply-pending <id>` applies one staged diff. The diff is shown in full before
-any write. The opt-in flags below make a category eligible for auto-write; none
+`--interactive` shows each Category A + C diff in full and asks, and a `y` writes
+that one diff; `--apply-pending <id>` applies one staged diff. The diff is shown
+in full before any write. The opt-in flags below make a category eligible for auto-write; none
 of them writes on its own, the write still needs `--auto-apply`.
 
 v0.6 adds two opt-in flags:
