@@ -178,12 +178,24 @@ class TestMigrationTemplatesReference(unittest.TestCase):
         section = self.content[idx:idx + 4500]
         self.assertIn("0.88", section, "D-3 default confidence is 0.88")
 
-    def test_d3_routing_default_auto_write(self):
-        idx = self.content.find("D-3 model-consolidation")
+    def test_d3_routing_default_stage_auto_write_needs_both_flags(self):
+        # Review PP-1: was test_d3_routing_default_auto_write, which pinned
+        # "routing default is auto-write at top end".
+        idx = self.content.find("## D-3 model-consolidation")
         section = self.content[idx:idx + 4500]
+        self.assertIn(
+            "**Routing default:** **stage**",
+            section,
+            "D-3 routing default is stage",
+        )
         self.assertTrue(
-            "auto-write" in section.lower() or "auto write" in section.lower(),
-            "D-3 routing default is auto-write at top end",
+            "auto-write at ≥0.88" in " ".join(section.split()),
+            "D-3 auto-writes at ≥0.88 once flagged",
+        )
+        self.assertIn(
+            "--auto-apply",
+            section,
+            "D-3 auto-write needs --auto-apply as well as its own flag",
         )
         self.assertIn(
             "--apply-model-consolidation",

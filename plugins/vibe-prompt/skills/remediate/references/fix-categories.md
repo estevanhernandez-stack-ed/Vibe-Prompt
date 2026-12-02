@@ -24,7 +24,9 @@ The category is determined by the audit finding ID:
 **Confidence:** 0.92 default. Floors at 0.80 when `composer.json` is absent or its
 `globalConfidence` is below 0.6.
 
-**Routing default:** auto-write (confidence ≥0.90 in the typical case).
+**Routing default:** stage, like every category: a bare run writes nothing to
+source. At 0.92 a Category A diff clears the 0.90 threshold, so it is the stock
+category that `--auto-apply` writes.
 
 **Touches:** ONE file — the composer file detected via `composer.json` (e.g.,
 `gemini.ts`, `openai.ts`, `lib/llm.ts`).
@@ -102,15 +104,15 @@ mechanical removals.
 
 | Sub-category | Confidence | Routing default | Opt-in flag |
 |---|---|---|---|
-| `banned-phrase-removal` | 0.75 (v0.5 carry-over) | Stage; `--apply-contradictions` enables auto-write at ≥0.90 | `--apply-contradictions` |
+| `banned-phrase-removal` | 0.75 (v0.5 carry-over) | Stage; `--apply-contradictions` plus `--auto-apply` enables auto-write at ≥0.90 | `--apply-contradictions` |
 | `voice-frame-rewrite` | 0.65 | ALWAYS stages by default — auto-write disabled even at ≥0.90 confidence | `--apply-voice-frame-fixes` |
 
 **`banned-phrase-removal`** fires when F2 evidence carries an explicit banned
 phrase match (e.g. "Fellow Pilgrim"). This is the v0.5 default behavior — the
 diff uses find-and-rephrase templates against the matched phrase. Confidence
 stays at 0.75. Routing follows v0.5: stage by default, auto-write only when
-`--apply-contradictions` is passed AND the confidence reaches ≥0.90 (with the
-0.50 floor when the phrase appears more than 3 times).
+`--apply-contradictions` and `--auto-apply` are both passed AND the confidence
+reaches ≥0.90 (with the 0.50 floor when the phrase appears more than 3 times).
 
 **`voice-frame-rewrite`** fires when the audit finding's
 `voiceFrameContradictions` array (v0.6 audit.schema.json extension) is
@@ -247,12 +249,13 @@ shared config files) instead of prompt content. Three sub-categories ship:
 |---|---|---|---|---|---|
 | D-1 inline-to-registry | F1 | `D-1-inline-to-registry` | 0.85 | stage | `--apply-inline-to-registry` |
 | D-2 typed-renderer | F4 | `D-2-typed-renderer` | 0.75 | stage | `--apply-typed-renderer` |
-| D-3 model-consolidation | F6 | `D-3-model-consolidation` | 0.88 | auto-write at ≥0.88 with flag | `--apply-model-consolidation` |
+| D-3 model-consolidation | F6 | `D-3-model-consolidation` | 0.88 | stage; auto-write at ≥0.88 with flag plus `--auto-apply` | `--apply-model-consolidation` |
 
 All three default to **stage** when the opt-in flag is absent — even at high
 confidence — because the diffs touch architecture surfaces. With the flag,
-normal confidence routing applies (auto-write at ≥0.90 for D-1/D-2; auto-write
-at ≥0.88 for D-3, since 0.88 is D-3's confidence floor).
+normal confidence routing applies: stage on a bare run, and under `--auto-apply`
+auto-write at ≥0.90 for D-1/D-2 and at ≥0.88 for D-3, since 0.88 is D-3's
+confidence floor.
 
 Diff templates, detection triggers, and full per-sub-category routing live in
 `references/migration-templates.md`. Each diff carries `findingCategory: "D-1"`,

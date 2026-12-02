@@ -5,7 +5,8 @@ declared in fix-categories.md + driven by remediate/SKILL.md.
 Asserts:
 - fix-categories.md declares Category D-3 with target finding F6
 - Confidence default is 0.88
-- Routing default is auto-write at top end (≥0.88 with flag)
+- Routing default is stage; auto-write at ≥0.88 needs the flag plus --auto-apply
+  (review PP-1: no category's routing default is auto-write)
 - migrationKind = "D-3-model-consolidation"; findingCategory = "D-3"
 - remediate/SKILL.md describes D-3 generation step including DEFAULT_MODEL
 - Monorepo handling: per-workspace config files when models differ across workspaces
@@ -48,13 +49,21 @@ class TestCategoryD3ModelConsolidation(unittest.TestCase):
             "Category D-3 must declare 0.88 default confidence",
         )
 
-    def test_d3_routing_default_auto_write(self):
-        idx = self.fix_categories.find("D-3")
-        section = self.fix_categories[idx:idx + 2500].lower()
+    def test_d3_routing_default_stage_auto_write_needs_both_flags(self):
+        # Review PP-1: was test_d3_routing_default_auto_write, which pinned
+        # "routing default is auto-write at top end".
+        rows = [
+            line for line in self.fix_categories.splitlines()
+            if line.startswith("| D-3 model-consolidation |")
+        ]
+        self.assertEqual(len(rows), 1, "one D-3 row in the Category D table")
+        routing = [c.strip() for c in rows[0].strip().strip("|").split("|")][4]
         self.assertTrue(
-            "auto-write" in section or "auto write" in section,
-            "Category D-3 routing default is auto-write at top end",
+            routing.startswith("stage"),
+            f"Category D-3 routing default is stage: {routing!r}",
         )
+        self.assertIn("auto-write at ≥0.88", routing)
+        self.assertIn("--auto-apply", routing)
 
     def test_d3_apply_flag_declared(self):
         idx = self.fix_categories.find("D-3")

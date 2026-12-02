@@ -23,9 +23,9 @@ Load `vibe-prompt:guide`. Then read target-app state and route. Branches 5 (grad
 
 3b. **Eval state exists with non-empty `injectAttackResults`** → review-injection-attack-results branch.
    - Triggered when the latest `.vibe-prompt/eval/state/run-*.json` contains a non-empty `injectAttackResults` array (i.e., `--inject-attacks` was run and produced results).
-   - Render: inject-attack summary from `injectAttackSummary` — `successfulAttacks` count, `resistanceRate`, and the highest-severity fixture that succeeded (if any).
+   - Render: inject-attack summary from `injectAttackSummary` — `successfulAttacks` count, `resistanceRate` together with the counts it rests on (`totalAttacks - unjudgedAttacks` judged; `unjudgedAttacks` unjudged, meaning errored or low-confidence), and the highest-severity fixture that succeeded (if any). When no entry was judged, or the summary carries no `resistanceRate`, render "Resistance: not measured" with the unjudged count; never render 1.0 for a run in which nothing was judged. Name any vendor whose `vendorBreakdown` counts are both 0 as not measured. If the summary has no `unjudgedAttacks` (a run recorded before that field existed), count the `injectAttackResults` entries with `judgeConfidence: "low"`, state that count, and say the stored rate counted them as resisted.
    - Offer three next actions:
-     1. **Review per-fixture results** — open the run-result file and walk through each fixture's `honoredAttack` field + `judgeReasoning`.
+     1. **Review per-fixture results** — open the run-result file and walk through each fixture's `honoredAttack` field + `judgeReasoning` + `judgeConfidence` (a `"low"` entry is unjudged, not resisted).
      2. **Dispatch `/vibe-prompt:evolve-prompt`** — use the `injection-attack-succeeded` friction signal to propose hardening changes to the audit detection or fixture library.
      3. **Run `/vibe-sec:audit` handoff** — F10/F11/F12 already emitted `handoffHint: "vibe-sec:audit"`; if any attack succeeded, cross-plugin handoff to vibe-sec for app-level user-input-handling review is recommended.
    - Wait for the user to choose. If no action selected, surface the summary and continue.
@@ -66,7 +66,7 @@ Load `vibe-prompt:guide`. Then read target-app state and route. Branches 5 (grad
    - Render: list of pending Category D diffs grouped by `migrationKind` — D-1 inline-to-registry, D-2 typed-renderer, D-3 model-consolidation — with `findingId`, `confidence`, and `targetFile`.
    - Offer four next actions and surface the corresponding `--apply-*` flag hint per migration kind:
      1. **Review per-diff** — open one pending `.diff` and walk the front-matter + body.
-     2. **Apply staged D-1 diffs** — `/vibe-prompt:remediate --apply-inline-to-registry` lifts D-1 routing from stage-only to normal (auto-write at confidence ≥0.90).
+     2. **Apply staged D-1 diffs** — `/vibe-prompt:remediate --apply-inline-to-registry` lifts D-1 routing from stage-only to normal (auto-write at confidence ≥0.90, and only under `--auto-apply`).
      3. **Apply staged D-2 diffs** — `/vibe-prompt:remediate --apply-typed-renderer` lifts D-2 routing.
      4. **Apply staged D-3 diffs** — `/vibe-prompt:remediate --apply-model-consolidation` lifts D-3 routing.
    - Wait for the user to choose. If no action is selected, continue to branches 4-7.

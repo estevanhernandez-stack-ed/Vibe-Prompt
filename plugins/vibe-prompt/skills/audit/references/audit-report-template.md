@@ -223,7 +223,7 @@ Category B findings can now distinguish direct banned-phrase matches from voice-
 {for each contradiction in finding.voiceFrameContradictions}
 | `{contradiction.phrase}` | {contradiction.location} | {contradiction.banSource} |
 
-**Sub-category:** `voice-frame-rewrite` (confidence ~0.65 — always staged by default). Apply with `/vibe-prompt:remediate --apply-pending {finding.id}` after reviewing the staged diff. Use `/vibe-prompt:remediate --apply-voice-frame-fixes` to opt-in to auto-write voice-frame rewrites at the normal confidence threshold (not recommended for first run on a new app).
+**Sub-category:** `voice-frame-rewrite` (confidence ~0.65 — always staged by default). Apply with `/vibe-prompt:remediate --apply-pending {finding.id}` after reviewing the staged diff. Use `/vibe-prompt:remediate --apply-voice-frame-fixes --auto-apply` to opt-in to auto-write voice-frame rewrites at the normal confidence threshold (not recommended for first run on a new app).
 
 {end for}
 
