@@ -176,7 +176,8 @@ why voice-frame ALWAYS stages even with the auto-write flag absent.
   when confidence ≥ 0.90 (because the conservative default treats voice-drift
   risk as load-bearing).
 - With `--apply-voice-frame-fixes`: voice-frame diffs follow normal routing
-  (auto-write at ≥ 0.90, stage at 0.70-0.89, inline-only below 0.70).
+  (stage at ≥ 0.70 on a bare run; under `--auto-apply`, auto-write at ≥ 0.90 and
+  stage at 0.70-0.89; inline-only below 0.70).
 - Banned-phrase Category B continues using v0.5's `--apply-contradictions`
   flag. The two flags are independent — opting into one does NOT opt into the
   other.

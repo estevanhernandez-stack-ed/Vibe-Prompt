@@ -1,10 +1,16 @@
 ---
-description: Close the audit → fix loop. Reads cached audit + inventory + composer.json; generates per-finding diffs via category-mapped templates; routes by confidence (≥0.90 auto-write with backup, 0.70-0.89 stage, <0.70 inline-only). Supports backup + rollback, F12 handoff, per-finding review. Flags — `--apply-pending <id>`, `--reject-pending <id>`, `--rollback <ISO-timestamp>`, `--interactive`, `--auto-apply`, `--skip-f12`, `--apply-contradictions`, `--apply-voice-frame-fixes` (v0.6+), `--auto-handoff-vibe-sec` (v0.6+), `--apply-inline-to-registry` (v0.7+), `--apply-typed-renderer` (v0.7+), `--apply-model-consolidation` (v0.7+).
+description: Close the audit → fix loop. Reads cached audit + inventory + composer.json; generates per-finding diffs via category-mapped templates; routes by confidence (≥0.70 stage, <0.70 inline-only). A bare run stages and writes nothing to source; `--auto-apply` writes diffs at ≥0.90 confidence and nothing below, with backup. Supports backup + rollback, F12 handoff, per-finding review. Flags — `--apply-pending <id>`, `--reject-pending <id>`, `--rollback <ISO-timestamp>`, `--interactive`, `--auto-apply`, `--skip-f12`, `--apply-contradictions`, `--apply-voice-frame-fixes` (v0.6+), `--auto-handoff-vibe-sec` (v0.6+), `--apply-inline-to-registry` (v0.7+), `--apply-typed-renderer` (v0.7+), `--apply-model-consolidation` (v0.7+).
 ---
 
 **Load the full instructions first:** read `${CLAUDE_PLUGIN_ROOT}/skills/remediate/SKILL.md` in full and follow it. This file is only the entry point; the skill is the complete instruction set, and this command shadows it, so it will not load on its own.
 
 Invoke the `vibe-prompt:remediate` skill.
+
+**Default:** a bare run stages every diff at ≥0.70 confidence and writes nothing to
+source. `--auto-apply` writes diffs at ≥0.90 confidence and nothing below;
+`--apply-pending <id>` applies one staged diff. The diff is shown in full before
+any write. The opt-in flags below make a category eligible for auto-write; none
+of them writes on its own, the write still needs `--auto-apply`.
 
 v0.6 adds two opt-in flags:
 
@@ -24,8 +30,8 @@ to normal confidence routing.
 
 - `--apply-inline-to-registry` — enables auto-write for Category D-1 (F1 inline
   systemInstruction → registry migration). With flag, normal routing applies
-  (auto-write at ≥0.90, stage at 0.70-0.89). Default: stage regardless of
-  confidence.
+  (under `--auto-apply`, auto-write at ≥0.90; otherwise stage). Default: stage
+  regardless of confidence.
 - `--apply-typed-renderer` — enables auto-write for Category D-2 (F4 typed
   renderer addition with `requiredVars` + `renderPrompt` helper). With flag,
   normal routing applies. Default: stage regardless of confidence.
@@ -33,7 +39,8 @@ to normal confidence routing.
   hardcoded-model-id consolidation into `src/config/ai.ts`'s `DEFAULT_MODEL`).
   D-3's confidence floor is 0.88, so the auto-write threshold under this flag is
   ≥0.88 (lower than the standard 0.90 because D-3 is mechanical with voice-risk
-  1.0). Default: stage regardless of confidence.
+  1.0), and it applies only under `--auto-apply`. Default: stage regardless of
+  confidence.
 
 The three Category D flags are independent — passing one does NOT enable the
 others.

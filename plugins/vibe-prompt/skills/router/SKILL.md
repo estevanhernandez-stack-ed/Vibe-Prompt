@@ -66,7 +66,7 @@ Load `vibe-prompt:guide`. Then read target-app state and route. Branches 5 (grad
    - Render: list of pending Category D diffs grouped by `migrationKind` — D-1 inline-to-registry, D-2 typed-renderer, D-3 model-consolidation — with `findingId`, `confidence`, and `targetFile`.
    - Offer four next actions and surface the corresponding `--apply-*` flag hint per migration kind:
      1. **Review per-diff** — open one pending `.diff` and walk the front-matter + body.
-     2. **Apply staged D-1 diffs** — `/vibe-prompt:remediate --apply-inline-to-registry` lifts D-1 routing from stage-only to normal (auto-write at confidence ≥0.90).
+     2. **Apply staged D-1 diffs** — `/vibe-prompt:remediate --apply-inline-to-registry` lifts D-1 routing from stage-only to normal (auto-write at confidence ≥0.90, and only under `--auto-apply`).
      3. **Apply staged D-2 diffs** — `/vibe-prompt:remediate --apply-typed-renderer` lifts D-2 routing.
      4. **Apply staged D-3 diffs** — `/vibe-prompt:remediate --apply-model-consolidation` lifts D-3 routing.
    - Wait for the user to choose. If no action is selected, continue to branches 4-7.
