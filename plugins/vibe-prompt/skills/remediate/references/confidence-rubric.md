@@ -99,11 +99,16 @@ Whether the diff requires a registry version bump and whether the bump is automa
 
 After weighted-averaging, route the diff per its confidence:
 
-| Confidence | Route |
-|---|---|
-| **≥ 0.90** | **auto-write** to source file with backup batch |
-| **0.70 – 0.89** | **stage** to `.vibe-prompt/remediate/pending/<finding-id>.diff` |
-| **< 0.70** | **inline-only** — emit recommendation text only, no file action |
+| Confidence | Bare run (default) | With `--auto-apply` |
+|---|---|---|
+| **≥ 0.90** | **stage** to `.vibe-prompt/remediate/pending/<finding-id>.diff` | **auto-write** to source file with backup batch |
+| **0.70 – 0.89** | **stage** to `.vibe-prompt/remediate/pending/<finding-id>.diff` | **stage** to `.vibe-prompt/remediate/pending/<finding-id>.diff` |
+| **< 0.70** | **inline-only** — emit recommendation text only, no file action | **inline-only** — emit recommendation text only, no file action |
+
+A bare run writes nothing to source at any confidence. `--auto-apply` writes diffs
+at ≥0.90 confidence and nothing below. Under `--interactive` the thresholds decide
+which diffs are asked about (Category A + C from 0.70 up), not which are written:
+the user's `y` to a diff shown in full writes that one diff, whatever its band.
 
 Thresholds are user-configurable via `.vibe-prompt/config/remediate-thresholds.json`
 (schema fields `remediate.autoApplyThreshold` and `remediate.stageThreshold`).
@@ -126,7 +131,7 @@ masterDirective layer at line 80.
 
 **Weighted confidence:** `1.0 × 0.30 + 1.0 × 0.25 + 1.0 × 0.20 + 1.0 × 0.15 + 1.0 × 0.10 = 1.00`
 
-Route: auto-write. Realistic landed confidence (after the spec's 0.92 default
+Route: stage on a bare run; auto-write under `--auto-apply`. Realistic landed confidence (after the spec's 0.92 default
 floor) is reported as 0.92 in `remediate-result.json` — the rubric ceiling tops
 out at the per-category default to leave headroom for future edge cases.
 

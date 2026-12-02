@@ -14,14 +14,16 @@ The category is determined by the audit finding ID:
 
 All three default to **stage** routing — even at high confidence — because the
 diffs touch architecture surfaces (registry shape, helper function signatures,
-shared config files). Three opt-in flags unlock auto-write at the ≥0.90 threshold:
+shared config files). Three opt-in flags unlock auto-write at the ≥0.90 threshold,
+and only under `--auto-apply`:
 
 - `--apply-inline-to-registry` (D-1)
 - `--apply-typed-renderer` (D-2)
 - `--apply-model-consolidation` (D-3)
 
 Without the flag, Category D diffs stage by default. With the flag, normal
-confidence routing applies (auto-write at ≥0.90, stage at 0.70-0.89).
+confidence routing applies: stage on a bare run; under `--auto-apply`, auto-write
+at ≥0.90 and stage at 0.70-0.89.
 
 ---
 
@@ -35,7 +37,7 @@ registry file the app already has (or the inferred path if absent).
 detected (the diff has to invent the registry path, raising risk).
 
 **Routing default:** **stage** by default. `--apply-inline-to-registry` opt-in
-enables auto-write at confidence ≥0.90. Per-call-site — multiple inline sites can
+enables auto-write at confidence ≥0.90 under `--auto-apply`. Per-call-site — multiple inline sites can
 be migrated independently in the same `:remediate` run.
 
 **Touches:** TWO files per finding —
@@ -87,7 +89,7 @@ the prompt entries with templated vars, and the call sites that interpolate manu
 `requiredVars`) AND multiple call sites; higher complexity than D-1.
 
 **Routing default:** **stage** by default. `--apply-typed-renderer` opt-in
-enables auto-write at confidence ≥0.90.
+enables auto-write at confidence ≥0.90 under `--auto-apply`.
 
 **Touches:** THREE+ files per finding —
 1. The registry file (extends each entry with `requiredVars: string[]`)
@@ -149,9 +151,10 @@ inline-only). The audit identifies every occurrence with its file/range.
 touches a new shared file + N call sites. Voice-risk = 1.0 (model ID has no
 semantic content; replacement is safe).
 
-**Routing default:** **auto-write** at the top end — confidence 0.88 falls just
-under the 0.90 threshold, but with `--apply-model-consolidation` the route flips
-to auto-write at ≥0.88 (D-3's confidence default IS the floor for this flag).
+**Routing default:** **stage**. Confidence 0.88 falls just under the 0.90
+threshold, but with `--apply-model-consolidation` and `--auto-apply` together the
+route flips to auto-write at ≥0.88 (D-3's confidence default IS the floor for
+this flag).
 
 **Touches:** N+1 files per finding —
 1. `src/config/ai.ts` (NEW; or app-conventional path) — exports `DEFAULT_MODEL`
