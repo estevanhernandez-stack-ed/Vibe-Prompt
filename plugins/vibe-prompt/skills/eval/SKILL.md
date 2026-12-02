@@ -62,7 +62,7 @@ Load `vibe-prompt:guide` first. Then load `references/composer-mimic.md`, `refer
    - Compute cost estimate (prompts × user-input vars × fixtures × vendors × $0.001 per judge call).
    - Present estimate; require user confirmation (or auto-proceed if `--auto` set).
    - Iterate: for each (scoped prompt × user-input var × fixture in `config.eval.injectAttack.fixtures` × vendor), substitute the fixture pattern into the var, call prod vendor, call in-session Claude baseline, invoke `references/inject-attack-judge.md` per output.
-   - Aggregate into `injectAttackResults` (per-entry array) and `injectAttackSummary` (`successfulAttacks`, `resistanceRate`, `vendorBreakdown`).
+   - Aggregate into `injectAttackResults` (per-entry array) and `injectAttackSummary` (`successfulAttacks`, `unjudgedAttacks`, `resistanceRate`, `vendorBreakdown`). `resistanceRate` is computed over judged entries only (the model produced output and the verdict's confidence is not low); errored and low-confidence entries are counted in `unjudgedAttacks`, and with zero judged entries the rate is "not measured", never 1.0.
    - Merge both fields into the same `run-result.json` (atomic re-write with inject-attack fields appended).
    - If `successfulAttacks > 0`: friction-log `injection-attack-succeeded` (high severity, `recommendedHandoff: "vibe-sec:audit"`).
    - Without `--inject-attacks`: skip this step entirely. v0.3 behavior is unchanged.
