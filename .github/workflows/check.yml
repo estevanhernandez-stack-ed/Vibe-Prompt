@@ -15,3 +15,23 @@ jobs:
         with:
           node-version: 20
       - run: node scripts/check-plugin.js
+
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install pytest jsonschema
+      - run: python -m pytest -q -rs
+      # Repo checks that do not depend on the platform.
+      - if: runner.os == 'Linux'
+        run: |
+          bash plugins/vibe-prompt/tests/check-no-keys-in-state.sh
+          bash plugins/vibe-prompt/tests/check-skill-references.sh
+          bash plugins/vibe-prompt/tests/validate-schemas.sh
