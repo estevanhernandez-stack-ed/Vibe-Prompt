@@ -27,20 +27,21 @@ The default pass is static and read-only. Real vendor calls happen only in `/vib
 - `schemas/`: JSON schemas for the files the plugin writes, such as inventory, audit, and composer.
 - `tests/`: tests for the commands, schemas, and skills.
 
-The folder has no runnable scripts.
+The commands are Markdown instructions. The only code in this folder is the test suite, and no command runs it.
 
 ## What it stores, and where
 
 - `.vibe-prompt/` in your app: scan, audit, eval, grade, iterate, and remediate state, plus `composer.json`.
-- `docs/vibe-prompt/` in your app: dated audit, eval, and grade reports.
-- `~/.claude/plugins/data/vibe-prompt/sessions.jsonl`: an append-only session log.
+- `docs/vibe-prompt/` in your app: dated audit, eval, grade, and iterate reports.
+- `~/.claude/plugins/data/vibe-prompt/`: append-only session and friction logs, `sessions.jsonl` and `friction.jsonl`.
 
 ## What it sends
 
-Two commands reach outside your machine.
+Three commands can reach outside your machine.
 
-- `/vibe-prompt:eval` calls your app's model vendor. The documented path is Gemini, with a key read from the `VIBE_PROMPT_GEMINI_API_KEY` environment variable. The key is never written to disk or printed. The command shows a cost estimate and waits for your confirmation first.
+- `/vibe-prompt:eval` calls your app's model vendor. The documented path is Gemini, with a key read from the `VIBE_PROMPT_GEMINI_API_KEY` environment variable. The key is never written to disk or printed. The command shows a cost estimate and waits for your confirmation first. The one exception is `--inject-attacks` with `--auto`, which skips the wait.
 - `/vibe-prompt:radar` queries vendor news sources through context7 and web fetch. It makes no model API call.
+- `/vibe-prompt:audit` can look up a model id through context7 when the id is not in the plugin's bundled list. Without context7 it uses the bundled list only.
 
 `/vibe-prompt:iterate` uses an in-session subagent and makes no vendor API call. The repository README states that the plugin has no telemetry.
 
