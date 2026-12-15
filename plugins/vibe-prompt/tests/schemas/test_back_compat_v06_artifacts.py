@@ -160,13 +160,10 @@ class V06BackupBatchPathNullableBackCompat(unittest.TestCase):
 class CelestiaArtifactsValidateEndToEnd(unittest.TestCase):
     """If real Celestia3 v0.6 artifacts are on disk, validate them end-to-end."""
 
-    CELESTIA_AUDIT = pathlib.Path("C:/Users/estev/Projects/Celestia3/.vibe-prompt/state/audit.json")
-    CELESTIA_REMEDIATE_V05 = pathlib.Path(
-        "C:/Users/estev/Projects/Celestia3/.vibe-prompt/remediate/state/remediate-2026-05-29-1005.json"
-    )
-    CELESTIA_REMEDIATE_V06 = pathlib.Path(
-        "C:/Users/estev/Projects/Celestia3/.vibe-prompt/remediate/state/remediate-2026-05-29-1800.json"
-    )
+    CELESTIA_STATE = pathlib.Path.home() / "Projects" / "Celestia3" / ".vibe-prompt"
+    CELESTIA_AUDIT = CELESTIA_STATE / "state" / "audit.json"
+    CELESTIA_REMEDIATE_V05 = CELESTIA_STATE / "remediate" / "state" / "remediate-2026-05-29-1005.json"
+    CELESTIA_REMEDIATE_V06 = CELESTIA_STATE / "remediate" / "state" / "remediate-2026-05-29-1800.json"
 
     def test_celestia_v06_audit_validates(self):
         if not self.CELESTIA_AUDIT.exists():

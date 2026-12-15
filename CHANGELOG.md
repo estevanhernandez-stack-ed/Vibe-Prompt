@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.8.4] — 2026-12-15
+
+Two fixes from the December family review. One changes what a bare `/vibe-prompt:remediate` does.
+
+### Changed
+
+- **A bare `/vibe-prompt:remediate` writes nothing to source.** It stages every diff at 0.70 confidence or above. Before, it wrote diffs at 0.90 or above on a plain "y", while its own banner said "no auto-write". If you relied on those writes, for example in CI, pass `--auto-apply`. That flag writes diffs at 0.90 or above and nothing below. D-3 model consolidation keeps its own 0.88 threshold, behind `--apply-model-consolidation`.
+- **The category flags no longer write on their own.** `--apply-contradictions`, `--apply-voice-frame-fixes`, `--apply-inline-to-registry`, `--apply-typed-renderer` and `--apply-model-consolidation` make a category eligible. The write also needs `--auto-apply`.
+- **`--interactive` writes only the diff you just approved.** Each Category A and C diff is shown in full. `y` writes that one after a backup, `skip` stages it, `n` drops it. It stops if you also pass `--auto-apply`.
+
+### Fixed
+
+- **The injection resistance rate counts judged attacks only.** In `/vibe-prompt:eval --inject-attacks`, a vendor error or a low-confidence verdict counted as resisted. Six failed calls could read as 100% resistance. Those attacks now count as unjudged, the count is shown beside the rate, and a run with nothing judged reads "not measured". Re-run any earlier result that had vendor errors.
+- A back-compat test no longer carries a personal user path.
+
+### Added
+
+- A README inside the plugin folder, and a listing icon.
+- `plugin.json` declares the MIT license.
+- `scripts/check-plugin.js` reads the frontmatter of every Markdown file in the plugin folder.
+
 ## [0.8.3] — 2026-10-16
 
 ### Fixed
